@@ -65,6 +65,21 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
+      # Every job downloaded the azurerm provider afresh - well over 100 MB,
+      # three times on a push to dev. Keyed on the lock file, so a provider upgrade misses the cache
+      # once and then fills it; init still checks each package against the
+      # hashes in .terraform.lock.hcl, so a cached copy is never trusted blindly.
+      - name: Cache Terraform providers
+        uses: actions/cache@v4
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('.terraform.lock.hcl') }}
+
+      - name: Use the provider cache
+        run: |
+          mkdir -p "$HOME/.terraform.d/plugin-cache"
+          echo "TF_PLUGIN_CACHE_DIR=$HOME/.terraform.d/plugin-cache" >> "$GITHUB_ENV"
+
       - name: Format
         run: terraform fmt -check -recursive
 
@@ -107,6 +122,17 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Cache Terraform providers
+        uses: actions/cache@v4
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles('.terraform.lock.hcl') }}
+
+      - name: Use the provider cache
+        run: |
+          mkdir -p "$HOME/.terraform.d/plugin-cache"
+          echo "TF_PLUGIN_CACHE_DIR=$HOME/.terraform.d/plugin-cache" >> "$GITHUB_ENV"
 
       # Without this the provider fails with "a Tenant ID must be configured
       # when authenticating with OIDC", which says nothing about the cause.
